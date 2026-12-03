@@ -5463,27 +5463,42 @@ const SkyeAIWidget = {
         utils.saveToLocalStorage('skyeai_chat_history', this.state.chatHistory);
         this.renderHistoryList();
     },
-    renderHistoryList: function() {
-        if (this.state.chatHistory.length === 0) {
-            this.dom.historyList.innerHTML = `
-                <div style="text-align: center; color: var(--text-muted); margin-top: 40px;">
-                    <i class="fas fa-inbox" style="font-size: 2rem; margin-bottom: 10px;"></i>
-                    <p>Your generated prompts will appear here.</p>
-                </div>
-            `;
-            return;
-        }
-        let html = '';
-        this.state.chatHistory.forEach(item => {
-            html += `
-                <div class="skye-ai-history-item" onclick="SkyeAIWidget.loadHistoryItem(${item.id})">
-                    <h4>${item.title}</h4>
-                    <p><i class="far fa-clock"></i> ${item.date}</p>
-                </div>
-            `;
-        });
-        this.dom.historyList.innerHTML = html;
-    },
+             saveHistoryToSupabase: async function(title, content) {
+                const { data: { user } } = await supabaseClient.auth.getUser();
+                if (!user) return;
+                
+                try {
+                    await supabaseClient.from('prompt_history').insert([{
+                        user_id: user.id,
+                        title: title ? title.substring(0, 30) : 'Untitled Prompt',
+                        content: content
+                    }]);
+                    this.loadHistoryFromSupabase(); // Refresh list
+                } catch (e) {
+                    console.error("Error saving prompt:", e);
+                }
+            },
+            
+            loadHistoryFromSupabase: async function() {
+                const { data: { user } } = await supabaseClient.auth.getUser();
+                if (!user) return;
+                
+                const { data } = await supabaseClient
+                    .from('prompt_history')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .order('created_at', { ascending: false });
+                    
+                if (data) {
+                    this.state.currentConv = data;
+                    document.getElementById('skye-ai-history-list').innerHTML = data.map(c => 
+                        `<div class="skye-ai-history-item" onclick="navigator.clipboard.writeText(\`${c.content.replace(/`/g, '')}\`); utils.showNotification('Copied!')">
+                            <h4>${c.title}...</h4>
+                            <p style="font-size:0.7rem; color:var(--text-muted);">Click to copy</p>
+                        </div>`
+                    ).join('') || '<p style="text-align:center;color:var(--text-muted);margin-top:20px;">No history yet.</p>';
+                }
+            },
     loadHistoryItem: function(id) {
         const item = this.state.chatHistory.find(h => h.id === id);
         if (!item) return;
@@ -5533,15 +5548,12 @@ closeWidget: function() {
     this.state.showHistory = false;
     this.dom.historyPanel.classList.remove('active');
 },
-    toggleHistory: function() {
-        this.state.showHistory = !this.state.showHistory;
-        if (this.state.showHistory) {
-            this.dom.historyPanel.classList.add('active');
-            this.renderHistoryList(); // Ensure it's fresh
-        } else {
-            this.dom.historyPanel.classList.remove('active');
-        }
-    },
+               toggleHistory: function() {
+                document.getElementById('skye-ai-history-panel').classList.toggle('active');
+                if (document.getElementById('skye-ai-history-panel').classList.contains('active')) {
+                    this.loadHistoryFromSupabase();
+                }
+            },
     scrollToBottom: function() {
         setTimeout(() => {
             this.dom.messages.scrollTop = this.dom.messages.scrollHeight;
@@ -5631,32 +5643,44 @@ handleGenerateFinalPrompt: function() {
             true
         );
 },
-         callAI: function(userInput, systemPrompt, isFinal = false) {
-        supabaseClient.functions.invoke('generate-prompt', {
-            body: { prompt: userInput, systemPrompt: systemPrompt }
-        })
-        .then(async ({ data, error }) => {
-            if (error) throw new Error(error.message);
-            if (data && data.error) throw new Error(data.error);
+                  callAI: function(userInput, systemPrompt, isFinal = false) {
+                // PREVENT TOO MUCH TEXT (Frontend check)
+                if (userInput.length > 4000) {
+                    this.addMessage('ai', "⚠️ Your text is a bit too long. Please shorten it or start a new prompt.");
+                    this.dom.loading.classList.remove('active');
+                    this.state.isLoading = false;
+                    return;
+                }
 
-            const aiText = data.text;
-            if (isFinal) {
-                this.renderGeneratedPromptCard(aiText);
-                this.saveHistory(aiText);
-            } else {
-                this.addMessage('ai', aiText);
-            }
-        })
-        .catch((err) => {
-            console.error("AI Fetch Error:", err);
-            this.addMessage('ai', "⚠️ Network error or daily limit reached.");
-        })
-        .finally(() => {
-            // ALWAYS turn off the loading spinner, whether it succeeds or fails
-            this.dom.loading.classList.remove('active');
-            this.state.isLoading = false;
-        });
-    },
+                supabaseClient.functions.invoke('generate-prompt', { 
+                    body: { prompt: userInput, systemPrompt: systemPrompt } 
+                })
+                .then(({ data, error }) => {
+                    if (error) throw error;
+                    if (data.error) throw new Error(data.error);
+                    
+                    const aiText = data.text;
+                    if (isFinal) {
+                        this.renderGeneratedPromptCard(aiText);
+                        this.saveHistoryToSupabase(this.state.firstMsg, aiText); // SAVE TO DB
+                    } else {
+                        this.addMessage('ai', aiText);
+                    }
+                })
+                .catch((err) => {
+                    console.error("AI Error:", err);
+                    // Friendly error for context limits
+                    if (err.message.includes('context') || err.message.includes('token')) {
+                        this.addMessage('ai', "⚠️ The conversation is too long for the AI to remember. Please click 'New Prompt' to start fresh.");
+                    } else {
+                        this.addMessage('ai', `⚠️ ${err.message || 'Network error. Please try again.'}`);
+                    }
+                })
+                .finally(() => {
+                    this.dom.loading.classList.remove('active');
+                    this.state.isLoading = false;
+                });
+            },
     renderGeneratedPromptCard: function(promptText) {
         const cardHTML = `
             <div class="skye-ai-generated-card">
