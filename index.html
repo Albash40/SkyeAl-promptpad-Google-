@@ -4400,45 +4400,44 @@ const AuthManager = {
     currentScreen: 'welcome',
 
                                     init: async function() {
-                // 1. CHECK FOR PASSWORD RECOVERY FIRST (Before doing anything else)
+                // 1. CHECK FOR PASSWORD RECOVERY FIRST
                 const isRecovery = window.location.hash.includes('type=recovery') || window.location.href.includes('type=recovery');
 
                 if (isRecovery) {
-                    console.log("Password recovery mode detected.");
                     document.getElementById('auth-overlay').style.display = 'flex';
                     const loadingOverlay = document.querySelector('.loading-overlay');
                     if (loadingOverlay) loadingOverlay.style.display = 'none';
                     this.showScreen('reset-password');
-                } else {
-                    // 2. NORMAL REFRESH LOGIC (Your bulletproof code)
-                    const { data: { session } } = await supabaseClient.auth.getSession();
-
-                    if (session) {
-                        const authOverlay = document.getElementById('auth-overlay');
-                        if (authOverlay) authOverlay.style.display = 'none';
-                        const loadingOverlay = document.querySelector('.loading-overlay');
-                        if (loadingOverlay) loadingOverlay.style.display = 'none';
-
-                        if (!app.isInitialized) {
-                            app.isInitialized = true;
-                            app.init();
-                            fetchDataFromSupabase();
-                        }
-                    } else {
-                        document.getElementById('auth-overlay').style.display = 'flex';
-                        const loadingOverlay = document.querySelector('.loading-overlay');
-                        if (loadingOverlay) loadingOverlay.style.display = 'none';
-                    }
+                    return; // Stop here so they don't get logged in
                 }
 
-                // 3. LISTENER (Handles Google Login and Recovery Events)
+                // 2. NORMAL LOGIN CHECK
+                const { data: { session } } = await supabaseClient.auth.getSession();
+
+                if (session) {
+                    const authOverlay = document.getElementById('auth-overlay');
+                    if (authOverlay) authOverlay.style.display = 'none';
+                    const loadingOverlay = document.querySelector('.loading-overlay');
+                    if (loadingOverlay) loadingOverlay.style.display = 'none';
+
+                    if (!app.isInitialized) {
+                        app.isInitialized = true;
+                        app.init();
+                        fetchDataFromSupabase();
+                    }
+                } else {
+                    document.getElementById('auth-overlay').style.display = 'flex';
+                    const loadingOverlay = document.querySelector('.loading-overlay');
+                    if (loadingOverlay) loadingOverlay.style.display = 'none';
+                }
+
+                // 3. AUTH LISTENER
                 supabaseClient.auth.onAuthStateChange(async (event, session) => {
                     if (event === 'PASSWORD_RECOVERY') {
                         document.getElementById('auth-overlay').style.display = 'flex';
                         document.querySelector('.loading-overlay').style.display = 'none';
                         this.showScreen('reset-password');
                     } else if (event === 'SIGNED_IN' && session) {
-                        // Only open the app if we are NOT in password reset mode
                         if (!window.location.hash.includes('type=recovery')) {
                             document.getElementById('auth-overlay').style.display = 'none';
                             if (!app.isInitialized) {
