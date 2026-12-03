@@ -5463,23 +5463,39 @@ const SkyeAIWidget = {
         utils.saveToLocalStorage('skyeai_chat_history', this.state.chatHistory);
         this.renderHistoryList();
     },
-             saveHistoryToSupabase: async function(title, content) {
+                       saveChatToSupabase: async function(finalPromptText) {
                 const { data: { user } } = await supabaseClient.auth.getUser();
                 if (!user) return;
+
+                // 1. Ask AI to generate a smart title based on the prompt
+                utils.showNotification('Saving chat...', 'info');
+                let aiTitle = this.state.firstMsg ? this.state.firstMsg.substring(0, 20) + '...' : 'AI Chat';
                 
+                try {
+                    const { data } = await supabaseClient.functions.invoke('generate-prompt', {
+                        body: {
+                            prompt: `Generate a very short, 3-4 word title for this prompt: "${finalPromptText}". ONLY return the title text, no quotes.`,
+                            systemPrompt: "You are a title generator. Output ONLY the title."
+                        }
+                    });
+                    if (data && data.text) aiTitle = data.text.replace(/["']/g, '');
+                } catch (e) { console.log("Title gen failed, using fallback."); }
+
+                // 2. Save full chat history to DB
                 try {
                     await supabaseClient.from('prompt_history').insert([{
                         user_id: user.id,
-                        title: title ? title.substring(0, 30) : 'Untitled Prompt',
-                        content: content
+                        title: aiTitle,
+                        content: finalPromptText,
+                        messages: this.state.currentConv // SAVES THE FULL CHAT ARRAY
                     }]);
-                    this.loadHistoryFromSupabase(); // Refresh list
+                    this.loadHistoryFromSupabase(); 
                 } catch (e) {
-                    console.error("Error saving prompt:", e);
+                    console.error("Error saving chat:", e);
                 }
             },
             
-            loadHistoryFromSupabase: async function() {
+                   loadHistoryFromSupabase: async function() {
                 const { data: { user } } = await supabaseClient.auth.getUser();
                 if (!user) return;
                 
@@ -5490,28 +5506,38 @@ const SkyeAIWidget = {
                     .order('created_at', { ascending: false });
                     
                 if (data) {
-                    this.state.currentConv = data;
                     document.getElementById('skye-ai-history-list').innerHTML = data.map(c => 
-                        `<div class="skye-ai-history-item" onclick="navigator.clipboard.writeText(\`${c.content.replace(/`/g, '')}\`); utils.showNotification('Copied!')">
-                            <h4>${c.title}...</h4>
-                            <p style="font-size:0.7rem; color:var(--text-muted);">Click to copy</p>
+                        `<div class="skye-ai-history-item" onclick="SkyeAIWidget.loadChatFromHistory('${c.id}')">
+                            <h4>${c.title}</h4>
+                            <p style="font-size:0.7rem; color:var(--text-muted);"><i class="far fa-comments"></i> Click to load chat</p>
                         </div>`
                     ).join('') || '<p style="text-align:center;color:var(--text-muted);margin-top:20px;">No history yet.</p>';
+                    
+                    this.state.fullHistoryData = data; // Store it locally
                 }
             },
-    loadHistoryItem: function(id) {
-        const item = this.state.chatHistory.find(h => h.id === id);
-        if (!item) return;
-        // Clear current chat
-        this.dom.messages.innerHTML = '';
-       
-        // Rebuild chat from history
-        item.messages.forEach(msg => {
-            this.addMessage(msg.role, msg.content);
-        });
-        // Close history panel
-        this.toggleHistory();
-    },
+
+            loadChatFromHistory: function(id) {
+                const chat = this.state.fullHistoryData.find(c => c.id === id);
+                if (!chat) return;
+
+                // 1. Close history panel
+                document.getElementById('skye-ai-history-panel').classList.remove('active');
+
+                // 2. Clear current chat screen
+                this.dom.messages.innerHTML = '';
+                
+                // 3. Rebuild the conversation
+                if (chat.messages && Array.isArray(chat.messages)) {
+                    chat.messages.forEach(msg => {
+                        this.addMessage(msg.role, msg.content);
+                    });
+                    this.state.currentConv = chat.messages;
+                } else {
+                    // Fallback if it was saved before this update
+                    this.addMessage('ai', `<div class="skye-ai-generated-card"><h4>Saved Prompt</h4><pre>${chat.content}</pre></div>`);
+                }
+            },
     // ------------------------------
     handleFileSelect: function(event) {
         const file = event.target.files[0];
@@ -5662,7 +5688,7 @@ handleGenerateFinalPrompt: function() {
                     const aiText = data.text;
                     if (isFinal) {
                         this.renderGeneratedPromptCard(aiText);
-                        this.saveHistoryToSupabase(this.state.firstMsg, aiText); // SAVE TO DB
+                        this.saveHistoryToSupabase(aiText); // SAVE TO DB
                     } else {
                         this.addMessage('ai', aiText);
                     }
