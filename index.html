@@ -2678,6 +2678,12 @@ body.skye-ai-no-scroll .bottom-nav {
   </style>
 </head>
 <body>
+        <!-- Offline Screen -->
+    <div id="offline-screen" style="position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #0b1120; color: white; z-index: 9999999; display: none; flex-direction: column; justify-content: center; align-items: center; text-align: center; padding: 20px;">
+        <i class="fas fa-wifi" style="font-size: 4rem; color: #ef4444; margin-bottom: 20px;"></i>
+        <h2 style="font-size: 1.5rem; margin-bottom: 10px; color: white;">No Internet Connection</h2>
+        <p style="color: #94a3b8;">Please check your network and try again.</p>
+    </div>
 <!-- ==================== AUTHENTICATION OVERLAY ==================== -->
 <div class="auth-overlay" id="auth-overlay">
     
@@ -2953,11 +2959,22 @@ body.skye-ai-no-scroll .bottom-nav {
                     </div>
                     
                     <div class="carousel-container">
-                        <div class="carousel-slide active" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1677442136019-21780ecad995?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80')"></div>
-                        <div class="carousel-slide" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1680450202567-9f5d44b4b69e?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80')"></div>
-                        <div class="carousel-slide" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1680450202478-7c62c5d7526d?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80')"></div>
-                        <div class="carousel-slide" style="background-image: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.5)), url('https://images.unsplash.com/photo-1680450202569-b7c9ffb7d2b6?ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&w=2070&q=80')"></div>
-                        
+                                                     <div class="carousel-slide active" style="background: linear-gradient(135deg, #1e3a8a 0%, #3a86ff 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: white; padding: 20px;">
+                            <h3 style="font-size: 2rem; margin-bottom: 10px; color: white;">Welcome to SkyeAI</h3>
+                            <p style="font-size: 1.1rem; color: #d1d5db;">Your ultimate AI workspace starts here.</p>
+                        </div>
+                        <div class="carousel-slide" style="background: linear-gradient(135deg, #7209b7 0%, #f43f5e 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: white; padding: 20px;">
+                            <h3 style="font-size: 2rem; margin-bottom: 10px; color: white;">Master Prompt Engineering</h3>
+                            <p style="font-size: 1.1rem; color: #d1d5db;">Learn how to craft perfect instructions.</p>
+                        </div>
+                        <div class="carousel-slide" style="background: linear-gradient(135deg, #10b981 0%, #4cc9f0 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: white; padding: 20px;">
+                            <h3 style="font-size: 2rem; margin-bottom: 10px; color: white;">Use Ready-Made Templates</h3>
+                            <p style="font-size: 1.1rem; color: #d1d5db;">Kickstart your workflow instantly.</p>
+                        </div>
+                        <div class="carousel-slide" style="background: linear-gradient(135deg, #f59e0b 0%, #ef4444 100%); display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; color: white; padding: 20px;">
+                            <h3 style="font-size: 2rem; margin-bottom: 10px; color: white;">Achieve AI Success</h3>
+                            <p style="font-size: 1.1rem; color: #d1d5db;">Without the frustration.</p>
+                        </div>
                         <div class="carousel-controls">
                             <button class="carousel-dot active" aria-label="Slide 1"></button>
                             <button class="carousel-dot" aria-label="Slide 2"></button>
@@ -4595,25 +4612,46 @@ const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey, {
 const AuthManager = {
     currentScreen: 'welcome',
 
-               init: function() {
-        console.log("🚀 AuthManager listening...");
+                 init: function() {
+                supabaseClient.auth.onAuthStateChange(async (event, session) => {
+                    if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
+                        if (session) {
+                            // Hide loading overlay immediately
+                            const loadingOverlay = document.querySelector('.loading-overlay');
+                            if (loadingOverlay) loadingOverlay.style.display = 'none';
+                            
+                            document.getElementById('auth-overlay').style.display = 'none';
+                            
+                            // DB Sync
+                            try {
+                                const { data } = await supabaseClient.from('users').select('id').eq('id', session.user.id).single();
+                                if (!data) {
+                                    await supabaseClient.from('users').insert([{ 
+                                        id: session.user.id, 
+                                        name: session.user.user_metadata.full_name || 'User', 
+                                        email: session.user.email, 
+                                        is_premium: false, 
+                                        plan: 'free', 
+                                        usage_count: 0 
+                                    }]);
+                                }
+                            } catch (err) { console.error(err); }
 
-        // This listener handles the initial load AND the Google redirect
-        supabaseClient.auth.onAuthStateChange(async (event, session) => {
-            console.log("🔴 Auth Event:", event);
-
-            if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
-                if (session) {
-                    await this.handleUserLogin(session.user);
-                } else {
-                    this.showScreen('welcome');
-                }
-            } else if (event === 'SIGNED_OUT') {
-                // Force reload to clear all states on logout
-                window.location.reload(); 
-            }
-        });
-    },
+                            // Init App Once
+                            if (!app.isInitialized) {
+                                app.isInitialized = true;
+                                app.init();
+                                fetchDataFromSupabase();
+                            }
+                        } else {
+                            document.getElementById('auth-overlay').style.display = 'flex';
+                            document.querySelector('.loading-overlay').style.display = 'none';
+                        }
+                    } else if (event === 'SIGNED_OUT') {
+                        window.location.reload();
+                    }
+                });
+            },
 
        handleUserLogin: async function(user) {
         console.log("👤 Handling login for:", user.email);
@@ -4955,24 +4993,40 @@ async function fetchDataFromSupabase() {
         const app = {
             isInialized: false,
             currentSection: 'home',
-            init: function() {
+                      init: function() {
                 this.loadState();
-                this.setupEventListeners();
-                        // Handle browser/phone back button
-        window.addEventListener('popstate', (event) => {
-            if (event.state) {
-                if (event.state.view === 'tutorialDetail') {
-                    renderFunctions.renderTutorialDetail(event.state.id, false);
-                } else if (event.state.view === 'templateDetail') {
-                    renderFunctions.renderTemplateDetail(event.state.id, false);
-                } else if (event.state.section) {
-                    app.switchSection(event.state.section, false);
+                
+                // Offline Screen Logic
+                window.addEventListener('offline', () => document.getElementById('offline-screen').style.display = 'flex');
+                window.addEventListener('online', () => document.getElementById('offline-screen').style.display = 'none');
+                if (!navigator.onLine) document.getElementById('offline-screen').style.display = 'flex';
+
+                // Motivational Text Animation
+                let mIdx = 0;
+                const mTexts = document.querySelectorAll('.motivational-text');
+                if (mTexts.length > 0) {
+                    setInterval(() => {
+                        mTexts.forEach(t => t.classList.remove('active'));
+                        mIdx = (mIdx + 1) % mTexts.length;
+                        mTexts[mIdx].classList.add('active');
+                    }, 5000);
                 }
-            } else {
-                // If no state, default to Home
-                app.switchSection('home', false);
-            }
-        });
+                
+                // Carousel Animation
+                let cIdx = 0;
+                const cSlides = document.querySelectorAll('.carousel-slide');
+                const cDots = document.querySelectorAll('.carousel-dot');
+                if (cSlides.length > 0) {
+                    setInterval(() => {
+                        cSlides.forEach(s => s.classList.remove('active'));
+                        cDots.forEach(d => d.classList.remove('active'));
+                        cIdx = (cIdx + 1) % cSlides.length;
+                        cSlides[cIdx].classList.add('active');
+                        if(cDots[cIdx]) cDots[cIdx].classList.add('active');
+                    }, 5000);
+                }
+
+                this.setupEventListeners();
                 this.initUI();
         
         // Check URL hash on reload
@@ -6071,29 +6125,20 @@ if (document.readyState === 'loading') {
 </div>
 <!-- ... Your existing Bottom Nav goes here ... -->
 <!-- <nav class="bottom-nav"> ... </nav> -->
-<nav class="bottom-nav">
-    <div class="nav-item active" data-section="home" onclick="app.switchSection('home')">
-        <i class="fas fa-home"></i>
-        <span>Home</span>
-    </div>
-    <div class="nav-item" data-section="library" onclick="app.switchSection('library')">
-        <i class="fas fa-book"></i>
-        <span>Library</span>
-    </div>
-    
-    <!-- Center AI Button -->
-    <div class="nav-item nav-item-ai" onclick="SkyeAIWidget.openWidget()">
-        <div class="ai-btn-wrapper">
-            <i class="fas fa-wand-magic-sparkles"></i>
+    <nav class="bottom-nav">
+        <div class="nav-item active" data-section="home" onclick="app.switchSection('home')">
+            <i class="fas fa-home"></i><span>Home</span>
         </div>
-        <span>AI Chat</span>
-    </div>
-    
-    <div class="nav-item" data-section="profile" onclick="app.switchSection('profile')">
-        <i class="fas fa-user"></i>
-        <span>Profile</span>
-    </div>
-</nav>
+        <div class="nav-item nav-item-ai" onclick="SkyeAIWidget.openWidget()">
+            <div class="ai-btn-wrapper"><i class="fas fa-wand-magic-sparkles"></i></div><span>Skye AI</span>
+        </div>
+        <div class="nav-item" data-section="notepad" onclick="app.switchSection('notepad')">
+            <i class="fas fa-edit"></i><span>Notepad</span>
+        </div>
+        <div class="nav-item" data-section="profile" onclick="app.switchSection('profile')">
+            <i class="fas fa-user"></i><span>Profile</span>
+        </div>
+    </nav>
 <!-- PASTE PREMIUM MODAL HERE (At the very bottom, before </body>) -->
 <div class="premium-modal" id="premium-modal">
     <div class="premium-header">
