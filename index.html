@@ -2809,7 +2809,34 @@ body.skye-ai-no-scroll .bottom-nav {
     </div>
 
 </div>
-
+    <!-- RESET PASSWORD SCREEN (For when they click the email link) -->
+    <div class="auth-screen" id="auth-reset-password">
+        <div class="auth-header">
+            <h2>Set New Password</h2>
+        </div>
+        
+        <div class="forgot-icon-container">
+            <i class="fas fa-lock" style="color: #10b981;"></i>
+        </div>
+        
+        <p class="forgot-text">Please enter your new password below.</p>
+        
+        <form id="reset-password-form" onsubmit="event.preventDefault(); AuthManager.handlePasswordUpdate();">
+            <div class="auth-form-group">
+                <div class="auth-input-wrapper">
+                    <i class="fas fa-lock"></i>
+                    <input type="password" id="new-password" class="auth-input" placeholder="New Password" required minlength="6">
+                </div>
+            </div>
+            <div class="auth-form-group">
+                <div class="auth-input-wrapper">
+                    <i class="fas fa-check-circle"></i>
+                    <input type="password" id="confirm-password" class="auth-input" placeholder="Confirm New Password" required minlength="6">
+                </div>
+            </div>
+            <button type="submit" class="auth-btn-primary" id="reset-password-btn">Update Password</button>
+        </form>
+    </div>
 <!-- T&C MODAL -->
 <div class="auth-modal" id="auth-modal">
     <div class="auth-modal-content">
@@ -4372,36 +4399,54 @@ const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey, {
 const AuthManager = {
     currentScreen: 'welcome',
 
-                    init: async function() {
-                // 1. Force an immediate check for the session
+                             init: async function() {
+                // 1. FORCE IMMEDIATE CHECK (Fixes the refresh bug)
                 const { data: { session } } = await supabaseClient.auth.getSession();
-                
-                if (session) {
-                    // Hide overlays IMMEDIATELY
+
+                // 2. CHECK IF THIS IS A PASSWORD RESET FLOW
+                const isRecovery = window.location.hash.includes('type=recovery') || window.location.href.includes('type=recovery');
+
+                if (isRecovery) {
+                    // If they clicked the email link, show the Reset Password screen
+                    document.getElementById('auth-overlay').style.display = 'flex';
+                    document.querySelector('.loading-overlay').style.display = 'none';
+                    this.showScreen('reset-password');
+                } else if (session) {
+                    // Hide overlays IMMEDIATELY (From your Notepad file)
                     const authOverlay = document.getElementById('auth-overlay');
                     if (authOverlay) authOverlay.style.display = 'none';
                     const loadingOverlay = document.querySelector('.loading-overlay');
                     if (loadingOverlay) loadingOverlay.style.display = 'none';
-                    
+
                     if (!app.isInitialized) {
                         app.isInitialized = true;
                         app.init();
                         fetchDataFromSupabase();
                     }
                 } else {
+                    // No session, show login
                     document.getElementById('auth-overlay').style.display = 'flex';
                     const loadingOverlay = document.querySelector('.loading-overlay');
                     if (loadingOverlay) loadingOverlay.style.display = 'none';
                 }
 
-                // 2. Keep the listener for future changes
+                // 3. KEEP LISTENER FOR GOOGLE LOGIN & PASSWORD RECOVERY
                 supabaseClient.auth.onAuthStateChange(async (event, session) => {
-                    if (event === 'SIGNED_IN' && session) {
-                        document.getElementById('auth-overlay').style.display = 'none';
-                        if (!app.isInitialized) {
-                            app.isInitialized = true;
-                            app.init();
-                            fetchDataFromSupabase();
+                    console.log("Auth Event:", event);
+
+                    if (event === 'PASSWORD_RECOVERY') {
+                        document.getElementById('auth-overlay').style.display = 'flex';
+                        document.querySelector('.loading-overlay').style.display = 'none';
+                        this.showScreen('reset-password');
+                    } else if (event === 'SIGNED_IN' && session) {
+                        // Only open the app if they are NOT in password reset mode
+                        if (!window.location.hash.includes('type=recovery')) {
+                            document.getElementById('auth-overlay').style.display = 'none';
+                            if (!app.isInitialized) {
+                                app.isInitialized = true;
+                                app.init();
+                                fetchDataFromSupabase();
+                            }
                         }
                     } else if (event === 'SIGNED_OUT') {
                         window.location.reload();
@@ -4582,35 +4627,41 @@ const AuthManager = {
         }
     },
 
-    handleForgot: async function() {
-        const email = document.getElementById('forgot-email').value.trim();
-        const btn = document.getElementById('forgot-submit-btn');
-        
-        btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
-        btn.disabled = true;
+              handlePasswordUpdate: async function() {
+                const newPassword = document.getElementById('new-password').value;
+                const confirmPassword = document.getElementById('confirm-password').value;
+                const btn = document.getElementById('reset-password-btn');
 
-        try {
-            const { data, error } = await supabaseClient.auth.resetPasswordForEmail(email);
-            if (error) throw error;
+                if (newPassword !== confirmPassword) {
+                    return utils.showNotification('Passwords do not match!', 'error');
+                }
 
-            btn.innerHTML = '<i class="fas fa-check"></i> Email Sent!';
-            btn.style.background = '#10b981'; 
-            btn.style.boxShadow = '0 4px 15px rgba(16, 185, 129, 0.4)';
-            
-            setTimeout(() => {
-                btn.innerHTML = 'Send Reset Link';
-                btn.style.background = '';
-                btn.style.boxShadow = '';
-                btn.disabled = false;
-                this.showScreen('login');
-            }, 3000);
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Updating...';
+                btn.disabled = true;
 
-        } catch (error) {
-            utils.showNotification(error.message, 'error');
-            btn.innerHTML = 'Send Reset Link';
-            btn.disabled = false;
-        }
-    },
+                try {
+                    const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+                    if (error) throw error;
+                    
+                    utils.showNotification('Password updated successfully!', 'success');
+                    
+                    // Clear the URL hash so they don't get stuck
+                    window.history.replaceState(null, null, window.location.pathname);
+                    
+                    // Let them into the app
+                    document.getElementById('auth-overlay').style.display = 'none';
+                    if (!app.isInitialized) {
+                        app.isInitialized = true;
+                        app.init();
+                        fetchDataFromSupabase();
+                    }
+
+                } catch (err) {
+                    utils.showNotification(err.message, 'error');
+                    btn.innerHTML = 'Update Password';
+                    btn.disabled = false;
+                }
+            },
            signInWithGoogle: async function() {
         const { error } = await supabaseClient.auth.signInWithOAuth({
             provider: 'google',
