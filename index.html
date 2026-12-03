@@ -5669,8 +5669,8 @@ handleGenerateFinalPrompt: function() {
             true
         );
 },
-                  callAI: function(userInput, systemPrompt, isFinal = false) {
-                // PREVENT TOO MUCH TEXT (Frontend check)
+                         callAI: function(userInput, systemPrompt, isFinal = false) {
+                // PREVENT TOO MUCH TEXT
                 if (userInput.length > 4000) {
                     this.addMessage('ai', "⚠️ Your text is a bit too long. Please shorten it or start a new prompt.");
                     this.dom.loading.classList.remove('active');
@@ -5688,14 +5688,16 @@ handleGenerateFinalPrompt: function() {
                     const aiText = data.text;
                     if (isFinal) {
                         this.renderGeneratedPromptCard(aiText);
-                        this.saveHistoryToSupabase(aiText); // SAVE TO DB
+                        
+                        // THIS IS THE FIX: Calling the new function name
+                        this.saveChatToSupabase(aiText); 
+                        
                     } else {
                         this.addMessage('ai', aiText);
                     }
                 })
                 .catch((err) => {
                     console.error("AI Error:", err);
-                    // Friendly error for context limits
                     if (err.message.includes('context') || err.message.includes('token')) {
                         this.addMessage('ai', "⚠️ The conversation is too long for the AI to remember. Please click 'New Prompt' to start fresh.");
                     } else {
