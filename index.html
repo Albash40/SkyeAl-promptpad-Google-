@@ -4612,40 +4612,36 @@ const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey, {
 const AuthManager = {
     currentScreen: 'welcome',
 
-                 init: function() {
-                supabaseClient.auth.onAuthStateChange(async (event, session) => {
-                    if (event === 'INITIAL_SESSION' || event === 'SIGNED_IN') {
-                        if (session) {
-                            // Hide loading overlay immediately
-                            const loadingOverlay = document.querySelector('.loading-overlay');
-                            if (loadingOverlay) loadingOverlay.style.display = 'none';
-                            
-                            document.getElementById('auth-overlay').style.display = 'none';
-                            
-                            // DB Sync
-                            try {
-                                const { data } = await supabaseClient.from('users').select('id').eq('id', session.user.id).single();
-                                if (!data) {
-                                    await supabaseClient.from('users').insert([{ 
-                                        id: session.user.id, 
-                                        name: session.user.user_metadata.full_name || 'User', 
-                                        email: session.user.email, 
-                                        is_premium: false, 
-                                        plan: 'free', 
-                                        usage_count: 0 
-                                    }]);
-                                }
-                            } catch (err) { console.error(err); }
+                    init: async function() {
+                // 1. Force an immediate check for the session
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                
+                if (session) {
+                    // Hide overlays IMMEDIATELY
+                    const authOverlay = document.getElementById('auth-overlay');
+                    if (authOverlay) authOverlay.style.display = 'none';
+                    const loadingOverlay = document.querySelector('.loading-overlay');
+                    if (loadingOverlay) loadingOverlay.style.display = 'none';
+                    
+                    if (!app.isInitialized) {
+                        app.isInitialized = true;
+                        app.init();
+                        fetchDataFromSupabase();
+                    }
+                } else {
+                    document.getElementById('auth-overlay').style.display = 'flex';
+                    const loadingOverlay = document.querySelector('.loading-overlay');
+                    if (loadingOverlay) loadingOverlay.style.display = 'none';
+                }
 
-                            // Init App Once
-                            if (!app.isInitialized) {
-                                app.isInitialized = true;
-                                app.init();
-                                fetchDataFromSupabase();
-                            }
-                        } else {
-                            document.getElementById('auth-overlay').style.display = 'flex';
-                            document.querySelector('.loading-overlay').style.display = 'none';
+                // 2. Keep the listener for future changes
+                supabaseClient.auth.onAuthStateChange(async (event, session) => {
+                    if (event === 'SIGNED_IN' && session) {
+                        document.getElementById('auth-overlay').style.display = 'none';
+                        if (!app.isInitialized) {
+                            app.isInitialized = true;
+                            app.init();
+                            fetchDataFromSupabase();
                         }
                     } else if (event === 'SIGNED_OUT') {
                         window.location.reload();
@@ -4968,27 +4964,32 @@ const UpgradeManager = {
         }, 2000);
     }
 };
-async function fetchDataFromSupabase() {
-    try {
-        // Fetch Tutorials
-        const { data: tuts, error: tutError } = await supabaseClient.from('tutorials').select('*').order('id');
-        if (tuts && tuts.length > 0) {
-            tutorialsData = tuts;
-            renderFunctions.renderTutorialsHome();
-            renderFunctions.renderCatalog();
-        }
+              async function fetchDataFromSupabase() {
+            try {
+                const tutSection = document.getElementById('tutorials-section');
+                const tempSection = document.getElementById('templates-section');
+                if (tutSection) tutSection.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-secondary);">Loading tutorials...</p>';
+                if (tempSection) tempSection.innerHTML = '<p style="text-align:center; padding:20px; color:var(--text-secondary);">Loading templates...</p>';
 
-        // Fetch Templates
-        const { data: temps, error: tempError } = await supabaseClient.from('templates').select('*').order('id');
-        if (temps && temps.length > 0) {
-            templatesData = temps;
-            renderFunctions.renderTemplatesHome();
-            renderFunctions.renderCatalog();
+                const { data: tuts, error: tutError } = await supabaseClient.from('tutorials').select('*').order('id');
+                if (tutError) throw tutError;
+                if (tuts) {
+                    tutorialsData = tuts;
+                    if (typeof renderFunctions !== 'undefined') renderFunctions.renderTutorialsHome();
+                }
+                
+                const { data: temps, error: tempError } = await supabaseClient.from('templates').select('*').order('id');
+                if (tempError) throw tempError;
+                if (temps) {
+                    templatesData = temps;
+                    if (typeof renderFunctions !== 'undefined') renderFunctions.renderTemplatesHome();
+                }
+            } catch (err) { 
+                console.error("Error fetching data:", err); 
+                const tutSection = document.getElementById('tutorials-section');
+                if (tutSection) tutSection.innerHTML = '<p style="text-align:center; color:var(--error);">Error loading data.</p>';
+            }
         }
-    } catch (err) {
-        console.error("Error fetching data:", err);
-    }
-}
         // ==================== APP INITIALIZATION ====================
         const app = {
             isInialized: false,
@@ -5321,58 +5322,29 @@ globalSearch.addEventListener('input', utils.debounce(function() {
                 });
             },
 
-    initUI: async function() {
-        renderFunctions.renderCatalog();
-        renderFunctions.renderTutorialsHome();
-        renderFunctions.renderTemplatesHome();
-        renderFunctions.renderSavedPrompts();
-        this.switchSection('home');
-        this.checkAdStatus();
-        
-        // Load Profile Data from Supabase or Guest session
-        const { data: { user } } = await supabaseClient.auth.getUser();
-        
-        if (user) {
-            // REAL SUPABASE USER
-            const name = user.user_metadata?.name || 'Skye User';
-            document.getElementById('profile-display-name').textContent = name;
-            document.getElementById('profile-display-email').textContent = user.email;
-            
-            // Fetch their plan from Supabase Database
-            try {
-                const { data, error } = await supabaseClient
-                    .from('users')
-                    .select('*')
-                    .eq('id', user.id)
-                    .single();
-
-                const badge = document.getElementById('profile-display-badge');
-                if (data) {
-                    if (data.is_premium) {
-                        badge.textContent = 'Premium';
-                        badge.className = 'profile-badge premium'; // Gold
-                    } else if (data.plan === 'basic') {
-                        badge.textContent = 'Basic';
-                        badge.className = 'profile-badge basic'; // Blue
-                    } else {
-                        badge.textContent = 'Free Plan';
-                        badge.className = 'profile-badge'; // Gray
-                    }
+               initUI: async function() {
+                this.checkAdStatus();
+                renderLibrary();
+                
+                // Use local session for instant loading
+                const { data: { session } } = await supabaseClient.auth.getSession();
+                const user = session?.user;
+                
+                if (user) {
+                    document.getElementById('profile-display-name').textContent = user.user_metadata.full_name || 'User';
+                    document.getElementById('profile-display-email').textContent = user.email;
+                    
+                    try {
+                        const { data } = await supabaseClient.from('users').select('*').eq('id', user.id).single();
+                        if (data) {
+                            const badge = document.getElementById('profile-display-badge');
+                            if (data.is_premium) { badge.textContent = 'Premium'; badge.className = 'profile-badge premium'; }
+                            else if (data.plan === 'basic') { badge.textContent = 'Basic'; badge.className = 'profile-badge basic'; }
+                            else { badge.textContent = 'Free Plan'; badge.className = 'profile-badge'; }
+                        }
+                    } catch (e) { console.log("Profile fetch error:", e); }
                 }
-            } catch (err) {
-                console.log("Error fetching user data:", err);
-            }
-        } else {
-            // GUEST USER
-            const guestSession = utils.loadFromLocalStorage('skyeai_guest_session');
-            if (guestSession) {
-                document.getElementById('profile-display-name').textContent = guestSession.name;
-                document.getElementById('profile-display-email').textContent = guestSession.email;
-                document.getElementById('profile-display-badge').textContent = 'Guest';
-                document.getElementById('profile-display-badge').className = 'profile-badge';
-            }
-        }
-    },
+            },
 
     checkAdStatus: async function() {
         const { data: { user } } = await supabaseClient.auth.getUser();
