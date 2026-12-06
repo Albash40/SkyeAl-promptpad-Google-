@@ -4399,39 +4399,39 @@ const supabaseClient = supabase.createClient(supabaseUrl, supabaseKey, {
 const AuthManager = {
     currentScreen: 'welcome',
 
-                                    init: async function() {
+                           init: async function() {
                 // 1. CHECK FOR PASSWORD RECOVERY FIRST
                 const isRecovery = window.location.hash.includes('type=recovery') || window.location.href.includes('type=recovery');
 
                 if (isRecovery) {
+                    console.log("Password recovery mode detected.");
                     document.getElementById('auth-overlay').style.display = 'flex';
                     const loadingOverlay = document.querySelector('.loading-overlay');
                     if (loadingOverlay) loadingOverlay.style.display = 'none';
                     this.showScreen('reset-password');
-                    return; // Stop here so they don't get logged in
-                }
-
-                // 2. NORMAL LOGIN CHECK
-                const { data: { session } } = await supabaseClient.auth.getSession();
-
-                if (session) {
-                    const authOverlay = document.getElementById('auth-overlay');
-                    if (authOverlay) authOverlay.style.display = 'none';
-                    const loadingOverlay = document.querySelector('.loading-overlay');
-                    if (loadingOverlay) loadingOverlay.style.display = 'none';
-
-                    if (!app.isInitialized) {
-                        app.isInitialized = true;
-                        app.init();
-                        fetchDataFromSupabase();
-                    }
                 } else {
-                    document.getElementById('auth-overlay').style.display = 'flex';
-                    const loadingOverlay = document.querySelector('.loading-overlay');
-                    if (loadingOverlay) loadingOverlay.style.display = 'none';
+                    // 2. NORMAL REFRESH LOGIC (The bulletproof fix)
+                    const { data: { session } } = await supabaseClient.auth.getSession();
+
+                    if (session) {
+                        const authOverlay = document.getElementById('auth-overlay');
+                        if (authOverlay) authOverlay.style.display = 'none';
+                        const loadingOverlay = document.querySelector('.loading-overlay');
+                        if (loadingOverlay) loadingOverlay.style.display = 'none';
+
+                        if (!app.isInitialized) {
+                            app.isInitialized = true;
+                            app.init();
+                            fetchDataFromSupabase();
+                        }
+                    } else {
+                        document.getElementById('auth-overlay').style.display = 'flex';
+                        const loadingOverlay = document.querySelector('.loading-overlay');
+                        if (loadingOverlay) loadingOverlay.style.display = 'none';
+                    }
                 }
 
-                // 3. AUTH LISTENER
+                // 3. LISTENER FOR GOOGLE LOGIN AND RECOVERY
                 supabaseClient.auth.onAuthStateChange(async (event, session) => {
                     if (event === 'PASSWORD_RECOVERY') {
                         document.getElementById('auth-overlay').style.display = 'flex';
@@ -4451,7 +4451,6 @@ const AuthManager = {
                     }
                 });
             },
-
        handleUserLogin: async function(user) {
         console.log("👤 Handling login for:", user.email);
 
@@ -4498,14 +4497,20 @@ const AuthManager = {
         }
     },
 
-    showScreen: function(screenName) {
-        document.querySelectorAll('.auth-screen').forEach(screen => screen.classList.remove('active'));
-        const target = document.getElementById(`auth-${screenName}`);
-        if (target) {
-            target.classList.add('active');
-            this.currentScreen = screenName;
-        }
-    },
+               showScreen: function(name) {
+                document.querySelectorAll('.auth-screen').forEach(s => {
+                    s.classList.remove('active');
+                    s.style.pointerEvents = 'none'; 
+                    s.style.opacity = '0';
+                });
+                
+                const target = document.getElementById(`auth-${name}`);
+                if (target) {
+                    target.classList.add('active');
+                    target.style.pointerEvents = 'auto'; 
+                    target.style.opacity = '1';
+                }
+            },
 
     togglePassword: function(inputId, btnElement) {
         const input = document.getElementById(inputId);
@@ -4625,7 +4630,32 @@ const AuthManager = {
         }
     },
 
-              handlePasswordUpdate: async function() {
+               handleForgot: async function() {
+                const email = document.getElementById('forgot-email').value.trim();
+                const btn = document.getElementById('forgot-submit-btn');
+                
+                if (!email) return utils.showNotification('Please enter your email address.', 'error');
+
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+                btn.disabled = true;
+
+                try {
+                    const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+                        redirectTo: window.location.origin + window.location.pathname
+                    });
+                    
+                    if (error) throw error;
+                    
+                    utils.showNotification('Email sent! Please check your inbox.', 'success');
+                    this.showScreen('login');
+                } catch (err) {
+                    utils.showNotification(err.message, 'error');
+                } finally {
+                    btn.innerHTML = 'Send Reset Link';
+                    btn.disabled = false;
+                }
+            },          
+    handlePasswordUpdate: async function() {
                 const newPassword = document.getElementById('new-password').value;
                 const confirmPassword = document.getElementById('confirm-password').value;
                 const btn = document.getElementById('reset-password-btn');
