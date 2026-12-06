@@ -4358,6 +4358,7 @@ body.skye-ai-no-scroll .bottom-nav {
                 }
 
                 // Using a standard function instead of an arrow function to avoid quote escaping issues
+                              state.savedPrompts = data; // <--- SAVE THE DATA TO STATE
                 container.innerHTML = data.map(function(p) {
                     const safeContent = p.content.replace(/"/g, '&quot;');
                     const preview = p.content.substring(0, 100) + '...';
@@ -4367,10 +4368,11 @@ body.skye-ai-no-scroll .bottom-nav {
                             <div class="card-header"><h3 class="card-title">${p.title}</h3></div>
                             <div class="card-body">
                                 <p class="card-description" style="font-family:monospace; font-size:14px;">${preview}</p>
-                                <div class="card-actions">
-                                    <button class="btn btn-primary btn-small" onclick="navigator.clipboard.writeText(this.getAttribute('data-prompt')); utils.showNotification('Copied!')" data-prompt="${safeContent}">Copy</button>
-                                    <button class="btn btn-danger btn-small" onclick="app.deleteCloudPrompt('${p.id}')">Delete</button>
-                                </div>
+                                                          <div class="card-actions">
+                                <button class="btn btn-primary btn-small" onclick="app.openSavedPrompt('${p.id}')"><i class="fas fa-folder-open"></i> Open</button>
+                                <button class="btn btn-secondary btn-small" onclick="navigator.clipboard.writeText(\`${p.content.replace(/`/g, '')}\`); utils.showNotification('Copied!')"><i class="fas fa-copy"></i> Copy</button>
+                                <button class="btn btn-danger btn-small" onclick="app.deleteCloudPrompt('${p.id}')"><i class="fas fa-trash"></i> Delete</button>
+                            </div>
                             </div>
                         </div>
                     `;
@@ -5335,6 +5337,31 @@ toggleCatalog: function() {
                 };
                 
                 utils.showNotification('Prompt generated successfully!', 'success');
+            },
+                        openSavedPrompt: function(id) {
+                // Find the prompt in the state we saved earlier
+                const prompt = state.savedPrompts.find(p => p.id === id);
+                if (!prompt) return;
+
+                // 1. Fill the Title input
+                document.getElementById('prompt-title').value = prompt.title;
+                
+                // 2. Put the content into the preview box
+                document.getElementById('preview-content').textContent = prompt.content;
+                document.getElementById('prompt-preview').style.display = 'block';
+
+                // 3. Set the current prompt so the app knows what is loaded
+                this.currentPrompt = prompt.content;
+                
+                // 4. Clear the other fields (since we didn't save them to the DB)
+                document.getElementById('prompt-role').value = '';
+                document.getElementById('prompt-task').value = '';
+                document.getElementById('prompt-constraints').value = '';
+                document.getElementById('prompt-format').value = '';
+
+                // 5. Switch to the Notepad section
+                this.switchSection('notepad');
+                utils.showNotification('Prompt loaded!', 'success');
             },
             deleteCloudPrompt: async function(id) {
                 try {
