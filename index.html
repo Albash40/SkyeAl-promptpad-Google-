@@ -4216,29 +4216,47 @@ body.skye-ai-no-scroll .bottom-nav {
                                 <i class="fas fa-code"></i>
                                 Prompt Template
                             </h3>
-                                               <!-- STEP-BY-STEP LOGIC -->
+                                                   <!-- STEP-BY-STEP WITH NOTES LOGIC -->
                         <div id="template-steps-container">
                             ${(() => {
-                                // Split the prompt by "---" to create steps
-                                const steps = template.prompt.split('---').filter(s => s.trim() !== '');
+                                const blocks = template.prompt.split('---').filter(s => s.trim() !== '');
                                 
-                                if (steps.length > 1) {
-                                    // If there are multiple steps, render them beautifully
-                                    return steps.map((step, index) => `
-                                        <div class="card" style="margin-bottom: 15px; border-left: 4px solid var(--primary-500); background: var(--bg-secondary); cursor: default;">
-                                            <div class="card-body">
-                                                <h4 style="color: var(--primary-500); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
-                                                    <i class="fas fa-layer-group"></i> Step ${index + 1}
-                                                </h4>
-                                                <pre style="white-space: pre-wrap; font-family: monospace; font-size: 0.85rem; margin-bottom: 15px; color: var(--text-primary);">${step.trim()}</pre>
-                                                <button class="btn btn-primary" style="width: 100%; padding: 10px; font-size: 0.85rem;" onclick="navigator.clipboard.writeText(\`${step.trim().replace(/`/g, '')}\`); utils.showNotification('Step ${index + 1} copied!')">
-                                                    <i class="fas fa-copy"></i> Copy Step ${index + 1}
-                                                </button>
+                                if (blocks.length > 1 || blocks[0].trim().startsWith('[NOTE]')) {
+                                    let stepCounter = 1; // To keep track of step numbers
+                                    
+                                    return blocks.map((block) => {
+                                        const cleanBlock = block.trim();
+                                        
+                                        // CHECK IF IT'S A NOTE
+                                        if (cleanBlock.startsWith('[NOTE]')) {
+                                            const noteText = cleanBlock.replace('[NOTE]', '').trim();
+                                            return `
+                                                <div style="margin-bottom: 20px; padding: 15px; background: rgba(58, 134, 255, 0.05); border-left: 4px solid var(--primary-500); border-radius: 0 var(--radius-lg) var(--radius-lg) 0;">
+                                                    <p style="color: var(--text-secondary); font-size: 0.95rem; margin: 0;"><i class="fas fa-info-circle" style="color: var(--primary-500); margin-right: 8px;"></i> ${noteText}</p>
+                                                </div>
+                                            `;
+                                        } 
+                                        
+                                        // OTHERWISE, IT'S A STEP
+                                        const currentStep = stepCounter; // Save current number
+                                        stepCounter++; // Increment for the next step
+                                        
+                                        return `
+                                            <div class="card" style="margin-bottom: 15px; border-left: 4px solid var(--primary-500); background: var(--bg-secondary); cursor: default;">
+                                                <div class="card-body">
+                                                    <h4 style="color: var(--primary-500); margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                                                        <i class="fas fa-layer-group"></i> Step ${currentStep}
+                                                    </h4>
+                                                    <pre style="white-space: pre-wrap; font-family: monospace; font-size: 0.85rem; margin-bottom: 15px; color: var(--text-primary);">${cleanBlock}</pre>
+                                                    <button class="btn btn-primary" style="width: 100%; padding: 10px; font-size: 0.85rem;" onclick="navigator.clipboard.writeText(\`${cleanBlock.replace(/`/g, '')}\`); utils.showNotification('Step ${currentStep} copied!')">
+                                                        <i class="fas fa-copy"></i> Copy Step ${currentStep}
+                                                    </button>
+                                                </div>
                                             </div>
-                                        </div>
-                                    `).join('');
+                                        `;
+                                    }).join('');
                                 } else {
-                                    // Fallback for single prompts (like the one in your screenshot)
+                                    // Fallback for old single prompts
                                     return `
                                         <div class="example-box">
                                             <div class="example-title">Ready-to-use prompt:</div>
