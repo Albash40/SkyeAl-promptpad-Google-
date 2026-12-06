@@ -5542,12 +5542,13 @@ const SkyeAIWidget = {
         utils.saveToLocalStorage('skyeai_chat_history', this.state.chatHistory);
         this.renderHistoryList();
     },
-                            saveChatToSupabase: async function(finalPromptText) {
+                                   saveChatToSupabase: async function(finalPromptText) {
                 const { data: { user } } = await supabaseClient.auth.getUser();
                 if (!user) return;
 
                 utils.showNotification('Saving chat...', 'info');
-                let aiTitle = this.state.firstMsg ? this.state.firstMsg.substring(0, 20) + '...' : 'AI Chat';
+                // USING YOUR EXACT VARIABLE NAME:
+                let aiTitle = this.state.firstUserMessage ? this.state.firstUserMessage.substring(0, 20) + '...' : 'AI Chat';
                 
                 try {
                     const { data } = await supabaseClient.functions.invoke('generate-prompt', {
@@ -5564,7 +5565,7 @@ const SkyeAIWidget = {
                         user_id: user.id,
                         title: aiTitle,
                         content: finalPromptText,
-                        messages: this.state.currentConv // SAVES THE WHOLE CHAT
+                        messages: this.state.currentConversation // USING YOUR VARIABLE
                     }]);
                     this.loadHistoryFromSupabase(); 
                 } catch (e) {
@@ -5594,29 +5595,27 @@ const SkyeAIWidget = {
                 }
             },
 
-                      loadChatFromHistory: function(id) {
+                              loadChatFromHistory: function(id) {
                 const chat = this.state.fullHistoryData.find(c => c.id === id);
                 if (!chat) return;
 
-                // 1. Close history panel
                 document.getElementById('skye-ai-history-panel').classList.remove('active');
 
-                // 2. Clear current chat screen and reset memory
                 this.dom.messages.innerHTML = `
                     <div class="skye-ai-message ai">
                         <div class="skye-ai-avatar"><i class="fas fa-robot"></i></div>
                         <div class="skye-ai-message-bubble">Hi! What prompt do you want to generate today?</div>
                     </div>
                 `;
-                this.state.currentConv = [];
                 
-                // 3. Rebuild the conversation bubble by bubble
+                // RESET YOUR EXACT VARIABLE
+                this.state.currentConversation = [];
+                
                 if (chat.messages && Array.isArray(chat.messages)) {
                     chat.messages.forEach(msg => {
                         this.addMessage(msg.role, msg.content);
                     });
                 } else {
-                    // Fallback if it was saved before this update
                     this.addMessage('ai', `<div class="skye-ai-generated-card"><h4>Saved Prompt</h4><pre>${chat.content}</pre></div>`);
                 }
             },
@@ -5667,19 +5666,17 @@ closeWidget: function() {
             this.dom.messages.scrollTop = this.dom.messages.scrollHeight;
         }, 50);
     },
-               addMessage: function(role, text) {
+                         addMessage: function(role, text) {
                 const div = document.createElement('div');
                 div.className = `skye-ai-message ${role}`;
                 div.innerHTML = `<div class="skye-ai-avatar"><i class="fas fa-${role === 'user' ? 'user' : 'robot'}"></i></div><div class="skye-ai-message-bubble">${text}</div>`;
                 document.getElementById('skye-ai-messages').appendChild(div);
                 document.getElementById('skye-ai-messages').scrollTop = 99999;
 
-                // NEW: Track the conversation history
-                if (role === 'user' || role === 'ai') {
-                    this.state.currentConv.push({ role: role, content: text });
-                }
+                // USING YOUR EXACT VARIABLE NAME:
+                if (!this.state.currentConversation) this.state.currentConversation = [];
+                this.state.currentConversation.push({ role: role, content: text });
             },
-   
     // keep answering
 handleKeepAnswering: function() {
     const text = this.dom.input.value.trim();
