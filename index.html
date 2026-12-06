@@ -5542,11 +5542,10 @@ const SkyeAIWidget = {
         utils.saveToLocalStorage('skyeai_chat_history', this.state.chatHistory);
         this.renderHistoryList();
     },
-                       saveChatToSupabase: async function(finalPromptText) {
+                            saveChatToSupabase: async function(finalPromptText) {
                 const { data: { user } } = await supabaseClient.auth.getUser();
                 if (!user) return;
 
-                // 1. Ask AI to generate a smart title based on the prompt
                 utils.showNotification('Saving chat...', 'info');
                 let aiTitle = this.state.firstMsg ? this.state.firstMsg.substring(0, 20) + '...' : 'AI Chat';
                 
@@ -5560,13 +5559,12 @@ const SkyeAIWidget = {
                     if (data && data.text) aiTitle = data.text.replace(/["']/g, '');
                 } catch (e) { console.log("Title gen failed, using fallback."); }
 
-                // 2. Save full chat history to DB
                 try {
                     await supabaseClient.from('prompt_history').insert([{
                         user_id: user.id,
                         title: aiTitle,
                         content: finalPromptText,
-                        messages: this.state.currentConv // SAVES THE FULL CHAT ARRAY
+                        messages: this.state.currentConv // SAVES THE WHOLE CHAT
                     }]);
                     this.loadHistoryFromSupabase(); 
                 } catch (e) {
@@ -5596,22 +5594,27 @@ const SkyeAIWidget = {
                 }
             },
 
-            loadChatFromHistory: function(id) {
+                      loadChatFromHistory: function(id) {
                 const chat = this.state.fullHistoryData.find(c => c.id === id);
                 if (!chat) return;
 
                 // 1. Close history panel
                 document.getElementById('skye-ai-history-panel').classList.remove('active');
 
-                // 2. Clear current chat screen
-                this.dom.messages.innerHTML = '';
+                // 2. Clear current chat screen and reset memory
+                this.dom.messages.innerHTML = `
+                    <div class="skye-ai-message ai">
+                        <div class="skye-ai-avatar"><i class="fas fa-robot"></i></div>
+                        <div class="skye-ai-message-bubble">Hi! What prompt do you want to generate today?</div>
+                    </div>
+                `;
+                this.state.currentConv = [];
                 
-                // 3. Rebuild the conversation
+                // 3. Rebuild the conversation bubble by bubble
                 if (chat.messages && Array.isArray(chat.messages)) {
                     chat.messages.forEach(msg => {
                         this.addMessage(msg.role, msg.content);
                     });
-                    this.state.currentConv = chat.messages;
                 } else {
                     // Fallback if it was saved before this update
                     this.addMessage('ai', `<div class="skye-ai-generated-card"><h4>Saved Prompt</h4><pre>${chat.content}</pre></div>`);
@@ -5664,25 +5667,18 @@ closeWidget: function() {
             this.dom.messages.scrollTop = this.dom.messages.scrollHeight;
         }, 50);
     },
-    addMessage: function(role, content) {
-        const msgDiv = document.createElement('div');
-        msgDiv.className = `skye-ai-message ${role}`;
-      
-        let avatarHTML = role === 'ai' ? `<div class="skye-ai-avatar"><i class="fas fa-robot"></i></div>` : '';
-      
-        msgDiv.innerHTML = `
-            ${avatarHTML}
-            <div class="skye-ai-message-bubble">${content}</div>
-        `;
-      
-        this.dom.messages.appendChild(msgDiv);
-        this.scrollToBottom();
-        // Track conversation for history
-        // Don't add the initial greeting to the saved history array to keep it clean
-        if (this.state.firstUserMessage !== "" || role === 'user') {
-            this.state.currentConversation.push({ role, content });
-        }
-    },
+               addMessage: function(role, text) {
+                const div = document.createElement('div');
+                div.className = `skye-ai-message ${role}`;
+                div.innerHTML = `<div class="skye-ai-avatar"><i class="fas fa-${role === 'user' ? 'user' : 'robot'}"></i></div><div class="skye-ai-message-bubble">${text}</div>`;
+                document.getElementById('skye-ai-messages').appendChild(div);
+                document.getElementById('skye-ai-messages').scrollTop = 99999;
+
+                // NEW: Track the conversation history
+                if (role === 'user' || role === 'ai') {
+                    this.state.currentConv.push({ role: role, content: text });
+                }
+            },
    
     // keep answering
 handleKeepAnswering: function() {
