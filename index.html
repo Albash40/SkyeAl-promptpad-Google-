@@ -785,6 +785,24 @@
             height: 100%;
             display: flex;
             flex-direction: column;
+                        position: relative;
+            background-size: cover;
+            background-position: center;
+        }
+                /* This creates the dark overlay so text is readable */
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(to bottom, rgba(11, 17, 32, 0.6), rgba(11, 17, 32, 0.95));
+            z-index: 1;
+            transition: background var(--transition-fast);
+            pointer-events: none; /* CRITICAL: Allows clicks to pass through to the card */
+        }
+
+        /* Make the overlay slightly lighter when hovered */
+        .card:hover::before {
+            background: linear-gradient(to bottom, rgba(11, 17, 32, 0.4), rgba(11, 17, 32, 0.85));
         }
 
         .card:hover {
@@ -796,6 +814,8 @@
         .card-header {
             padding: var(--spacing-lg);
             border-bottom: 1px solid var(--border-light);
+                        position: relative;
+            z-index: 2;
         }
 
         .card-title {
@@ -848,6 +868,8 @@
             flex: 1;
             display: flex;
             flex-direction: column;
+            position: relative;
+            z-index: 2;
         }
 
         .card-description {
@@ -3860,7 +3882,7 @@ body.skye-ai-no-scroll .bottom-nav {
 
                 const cardsHTML = tutorials.map((tutorial, index) => {
                     return `
-                        <div class="card" style="animation-delay: ${index * 0.1}s">
+                    <div class="card" style="animation-delay: ${index * 0.1}s; ${tutorial.image_url ? `background-image: url('${tutorial.image_url}');` : 'background: var(--bg-card);'}">
                             <div class="card-header">
                                 <h3 class="card-title">${tutorial.title}</h3>
                                 <div class="card-meta">
@@ -3924,7 +3946,7 @@ body.skye-ai-no-scroll .bottom-nav {
                 const cardsHTML = templates.map((template, index) => {
                     const escapedPrompt = template.prompt.replace(/"/g, '&quot;');
                     return `
-                        <div class="card" style="animation-delay: ${index * 0.1}s">
+                        <div class="card" style="animation-delay: ${index * 0.1}s; ${template.image_url ? `background-image: url('${template.image_url}');` : 'background: var(--bg-card);'}">
                             <div class="card-header">
                                 <h3 class="card-title">${template.title}</h3>
                                 <div class="card-meta">
