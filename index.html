@@ -4335,124 +4335,47 @@ body.skye-ai-no-scroll .bottom-nav {
                 });
             },
 
-            renderSavedPrompts: function() {
-                const savedPrompts = state.savedPrompts;
-                
-                if (savedPrompts.length === 0) {
-                    domElements.libraryCards.innerHTML = '';
-                    domElements.libraryEmpty.style.display = 'block';
+                       renderSavedPrompts: async function() {
+                const container = document.getElementById('library-cards');
+                if (!container) return;
+
+                container.innerHTML = '<p style="text-align:center; padding:20px;">Loading library...</p>';
+
+                const { data: { user } } = await supabaseClient.auth.getUser();
+                if (!user) {
+                    container.innerHTML = '<p style="text-align:center;">Please log in to see your library.</p>';
                     return;
                 }
-                
-                domElements.libraryEmpty.style.display = 'none';
-                
-                const cardsHTML = savedPrompts.map((prompt, index) => {
-                    const previewContent = prompt.content.length > 150 
-                        ? prompt.content.substring(0, 150) + '...' 
-                        : prompt.content;
+
+                const { data, error } = await supabaseClient.from('saved_prompts')
+                    .select('*')
+                    .eq('user_id', user.id)
+                    .order('created_at', { ascending: false });
+
+                if (error || !data || data.length === 0) {
+                    container.innerHTML = '<div class="library-empty"><i class="fas fa-inbox"></i><h3>No prompts saved yet</h3></div>';
+                    return;
+                }
+
+                // Using a standard function instead of an arrow function to avoid quote escaping issues
+                container.innerHTML = data.map(function(p) {
+                    const safeContent = p.content.replace(/"/g, '&quot;');
+                    const preview = p.content.substring(0, 100) + '...';
                     
                     return `
-                        <div class="card saved-prompt-card" style="animation-delay: ${index * 0.1}s" data-id="${prompt.id}">
-                            <div class="card-header">
-                                <h3 class="card-title">${prompt.title}</h3>
-                                <div class="card-meta">
-                                    <span style="font-size: 12px; color: var(--text-tertiary);">
-                                        ${new Date(prompt.timestamp).toLocaleDateString()}
-                                    </span>
-                                </div>
-                            </div>
+                        <div class="card">
+                            <div class="card-header"><h3 class="card-title">${p.title}</h3></div>
                             <div class="card-body">
-                                <p class="card-description" style="font-family: monospace; font-size: 14px; margin-bottom: 20px;">
-                                    ${previewContent}
-                                </p>
+                                <p class="card-description" style="font-family:monospace; font-size:14px;">${preview}</p>
                                 <div class="card-actions">
-                                    <button class="btn btn-primary btn-small open-saved-prompt" data-id="${prompt.id}">
-                                        <i class="fas fa-external-link-alt"></i>
-                                        Open
-                                    </button>
-                                    <button class="btn btn-secondary btn-small copy-prompt-lib" data-content="${prompt.content.replace(/"/g, '&quot;')}">
-                                        <i class="fas fa-copy"></i>
-                                        Copy
-                                    </button>
-                                    <button class="btn btn-danger btn-small delete-prompt" data-id="${prompt.id}">
-                                        <i class="fas fa-trash"></i>
-                                        Delete
-                                    </button>
+                                    <button class="btn btn-primary btn-small" onclick="navigator.clipboard.writeText(this.getAttribute('data-prompt')); utils.showNotification('Copied!')" data-prompt="${safeContent}">Copy</button>
+                                    <button class="btn btn-danger btn-small" onclick="app.deleteCloudPrompt('${p.id}')">Delete</button>
                                 </div>
                             </div>
                         </div>
                     `;
                 }).join('');
-                
-                domElements.libraryCards.innerHTML = cardsHTML;
-                
-                document.querySelectorAll('.open-saved-prompt').forEach(button => {
-                    button.addEventListener('click', function(e) {
-                        e.stopPropagation();
-                        const id = parseInt(this.getAttribute('data-id'));
-                        const prompt = savedPrompts.find(p => p.id === id);
-                        if (prompt) {
-                            document.getElementById('prompt-title').value = prompt.title || '';
-                            document.getElementById('prompt-role').value = prompt.role || '';
-                            document.getElementById('prompt-task').value = prompt.task || '';
-                            document.getElementById('prompt-constraints').value = prompt.constraints || '';
-                            document.getElementById('prompt-format').value = prompt.format || '';
-                            
-                            setTimeout(() => {
-                                app.generatePromptFromData(prompt);
-                            }, 100);
-                            
-                            app.switchSection('notepad');
-                        }
-                    });
-                });
-                
-                document.querySelectorAll('.saved-prompt-card').forEach(card => {
-                    card.addEventListener('click', function(e) {
-                        if (!e.target.closest('button')) {
-                            const id = parseInt(this.getAttribute('data-id'));
-                            const prompt = savedPrompts.find(p => p.id === id);
-                            if (prompt) {
-                                document.getElementById('prompt-title').value = prompt.title || '';
-                                document.getElementById('prompt-role').value = prompt.role || '';
-                                document.getElementById('prompt-task').value = prompt.task || '';
-                                document.getElementById('prompt-constraints').value = prompt.constraints || '';
-                                document.getElementById('prompt-format').value = prompt.format || '';
-                                
-                                setTimeout(() => {
-                                    app.generatePromptFromData(prompt);
-                                }, 100);
-                                
-                                app.switchSection('notepad');
-                            }
-                        }
-                    });
-                });
-                
-                document.querySelectorAll('.copy-prompt-lib').forEach(button => {
-                    button.addEventListener('click', function(e) {
-                        e.stopPropagation();
-                        const content = this.getAttribute('data-content');
-                        utils.copyToClipboard(content).then(() => {
-                            utils.showNotification('Prompt copied to clipboard!', 'success');
-                        }).catch(err => {
-                            console.error('Copy failed:', err);
-                            utils.showNotification('Failed to copy. Please try again.', 'error');
-                        });
-                    });
-                });
-                
-                document.querySelectorAll('.delete-prompt').forEach(button => {
-                    button.addEventListener('click', function(e) {
-                        e.stopPropagation();
-                        const id = parseInt(this.getAttribute('data-id'));
-                        state.savedPrompts = state.savedPrompts.filter(p => p.id !== id);
-                        utils.saveToLocalStorage('skyeai_saved_prompts', state.savedPrompts);
-                        renderFunctions.renderSavedPrompts();
-                        utils.showNotification('Prompt deleted', 'info');
-                    });
-                });
-            }
+            },
         };
 // ==================== SUPABASE AUTHENTICATION MANAGER ====================
 const supabaseUrl = 'https://cvulleqsmkbaxldkzefw.supabase.co';
@@ -5338,6 +5261,10 @@ switchSection: function(sectionId, pushHistory = true) {
             domElements.stickyButtons[1].classList.remove('active');
         }, 10);
     }
+                    // Fetch fresh saved prompts every time the user opens the library
+                if (sectionId === 'library') {
+                    renderFunctions.renderSavedPrompts();
+                }
 },
 toggleTheme: function() {
     state.darkMode = !state.darkMode;
@@ -5409,7 +5336,15 @@ toggleCatalog: function() {
                 
                 utils.showNotification('Prompt generated successfully!', 'success');
             },
-
+            deleteCloudPrompt: async function(id) {
+                try {
+                    await supabaseClient.from('saved_prompts').delete().eq('id', id);
+                    utils.showNotification('Prompt deleted.', 'info');
+                    renderFunctions.renderSavedPrompts(); // Refresh the list
+                } catch (err) {
+                    utils.showNotification('Error deleting prompt.', 'error');
+                }
+            },
             clearForm: function() {
                 document.getElementById('prompt-title').value = '';
                 document.getElementById('prompt-role').value = '';
@@ -5436,45 +5371,27 @@ toggleCatalog: function() {
                 });
             },
 
-            saveGeneratedPrompt: function() {
+                     saveGeneratedPrompt: async function() {
                 if (!state.currentGeneratedPrompt) {
                     utils.showNotification('No prompt to save. Please generate a prompt first.', 'error');
                     return;
                 }
-                
-                const existingIndex = state.savedPrompts.findIndex(
-                    p => p.content === state.currentGeneratedPrompt.content
-                );
-                
-                if (existingIndex !== -1) {
-                    state.savedPrompts[existingIndex] = {
-                        ...state.savedPrompts[existingIndex],
-                        title: state.currentGeneratedPrompt.title,
-                        role: state.currentGeneratedPrompt.role,
-                        task: state.currentGeneratedPrompt.task,
-                        constraints: state.currentGeneratedPrompt.constraints,
-                        format: state.currentGeneratedPrompt.format,
-                        timestamp: new Date().toISOString()
-                    };
-                    utils.showNotification('Prompt updated in library!', 'success');
-                } else {
-                    const prompt = {
-                        id: Date.now(),
-                        title: state.currentGeneratedPrompt.title,
-                        role: state.currentGeneratedPrompt.role,
-                        task: state.currentGeneratedPrompt.task,
-                        constraints: state.currentGeneratedPrompt.constraints,
-                        format: state.currentGeneratedPrompt.format,
-                        content: state.currentGeneratedPrompt.content,
-                        timestamp: new Date().toISOString()
-                    };
-                    
-                    state.savedPrompts.unshift(prompt);
-                    utils.showNotification('Prompt saved to library!', 'success');
+
+                const { data: { user } } = await supabaseClient.auth.getUser();
+                if (!user) return utils.showNotification('Please log in to save.', 'error');
+
+                try {
+                    await supabaseClient.from('saved_prompts').insert([{
+                        user_id: user.id,
+                        title: state.currentGeneratedPrompt.title || 'Untitled Prompt',
+                        content: state.currentGeneratedPrompt.content
+                    }]);
+                    utils.showNotification('Saved to your Cloud Library!');
+                    renderFunctions.renderSavedPrompts(); // Refresh the library view
+                } catch (err) {
+                    utils.showNotification('Error saving prompt.', 'error');
+                    console.error(err);
                 }
-                
-                utils.saveToLocalStorage('skyeai_saved_prompts', state.savedPrompts);
-                renderFunctions.renderSavedPrompts();
             },
 
             shareGeneratedPrompt: function() {
