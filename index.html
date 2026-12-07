@@ -3530,6 +3530,7 @@ body.skye-ai-no-scroll .bottom-nav {
             catalogExpanded: false,
             tutorialsFilter: 'All',
             templatesFilter: 'All Templates',
+            currentActiveTab: 'tutorials', // REMEMBERS THE LAST TAB
             savedPrompts: [],
             currentQuizAnswer: null,
             currentDetailId: null,
@@ -4830,8 +4831,7 @@ const UpgradeManager = {
             currentSection: 'home',
                       init: function() {
                 this.loadState();
-                                // Handle browser/phone back button
-                window.addEventListener('popstate', (event) => {
+                                 window.addEventListener('popstate', (event) => {
                     if (event.state) {
                         if (event.state.view === 'tutorialDetail') {
                             renderFunctions.renderTutorialDetail(event.state.id, false);
@@ -4839,9 +4839,15 @@ const UpgradeManager = {
                             renderFunctions.renderTemplateDetail(event.state.id, false);
                         } else if (event.state.section) {
                             app.switchSection(event.state.section, false);
+                            
+                            // IF GOING BACK TO HOME, RESTORE THE LAST TAB
+                            if (event.state.section === 'home') {
+                                app.switchTabs(state.currentActiveTab || 'tutorials');
+                            }
                         }
                     } else {
                         app.switchSection('home', false);
+                        app.switchTabs(state.currentActiveTab || 'tutorials');
                     }
                 });
                 
@@ -4974,6 +4980,7 @@ globalSearch.addEventListener('input', utils.debounce(function() {
                 domElements.sidebarItems.forEach(item => {
                     item.addEventListener('click', () => {
                         const section = item.getAttribute('data-section');
+                         state.currentActiveTab = tab; // Save the memory
                         this.switchSection(section);
                         this.toggleSidebar();
                     });
