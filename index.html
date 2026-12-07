@@ -5813,11 +5813,10 @@ You are an intelligent interviewer, not a questionnaire.`,
                     false
                 );
 },
-            handleGenerateFinalPrompt: function() {
+                   handleGenerateFinalPrompt: function() {
                 const text = document.getElementById('skye-ai-input').value.trim();
                 if (this.state.loading) return;
 
-                // If the user typed something before clicking Generate, show it in the chat
                 if (text) {
                     this.addMessage('user', text);
                     document.getElementById('skye-ai-input').value = '';
@@ -5949,27 +5948,29 @@ For example:
 - Business prompts may require market research, business models, resources, financial assumptions, and implementation strategy.
 
 ========================================
-PHASE 4: PROMPT QUALITY OPTIMIZATION
+PHASE 4: ADDITIONAL INTELLIGENCE REQUIREMENTS
 ========================================
 
-Ensure the final prompt is:
+1. REQUIREMENT ACCURACY
+Clearly distinguish between confirmed user requirements, reasonable assumptions, and recommendations.
 
-- Specific rather than vague.
-- Detailed without unnecessary repetition.
-- Logically structured.
-- Easy for another AI model to understand.
-- Actionable and practical.
-- Consistent with the user's original intention.
-- Appropriate for the complexity of the task.
-- Independent of this interview whenever possible.
+2. FEASIBILITY ANALYSIS
+Identify technical limitations, implementation difficulties, dependencies, and potentially unrealistic expectations.
 
-Use professional language and precise instructions.
+3. SYSTEM COMPLETENESS
+When relevant, consider frontend, backend, databases, APIs, infrastructure, security, integrations, scalability, and deployment.
 
-Convert vague user descriptions into clearer instructions without changing their meaning.
+4. FINANCIAL AWARENESS
+When relevant, consider development costs, operational expenses, third-party API pricing, resource consumption, and monetization.
 
-Where appropriate, include examples, acceptance criteria, implementation steps, and expected deliverables.
+5. IMPLEMENTATION REALISM
+Prioritize solutions that can realistically be implemented within the user's stated platform, resources, experience, and constraints.
 
-Do not make simple tasks unnecessarily complicated.
+6. SUCCESS CRITERIA
+Include measurable acceptance criteria wherever appropriate.
+
+7. CRITICAL THINKING
+Do not simply agree with the user's proposed approach. Identify weaknesses and recommend better alternatives without changing their core vision.
 
 ========================================
 PHASE 5: FINAL OUTPUT
