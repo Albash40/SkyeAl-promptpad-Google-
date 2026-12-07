@@ -4293,7 +4293,9 @@ body.skye-ai-no-scroll .bottom-nav {
                 
                 domElements.templatesSection.innerHTML = detailHTML;
                 app.switchSection('templates');
-                
+                           if (pushHistory) {
+                    history.pushState({ view: 'templateDetail', id: id }, '', `#template/${id}`);
+                }     
                      document.getElementById('back-to-templates').addEventListener('click', function() {
             history.back(); 
         });
@@ -4828,6 +4830,20 @@ const UpgradeManager = {
             currentSection: 'home',
                       init: function() {
                 this.loadState();
+                                // Handle browser/phone back button
+                window.addEventListener('popstate', (event) => {
+                    if (event.state) {
+                        if (event.state.view === 'tutorialDetail') {
+                            renderFunctions.renderTutorialDetail(event.state.id, false);
+                        } else if (event.state.view === 'templateDetail') {
+                            renderFunctions.renderTemplateDetail(event.state.id, false);
+                        } else if (event.state.section) {
+                            app.switchSection(event.state.section, false);
+                        }
+                    } else {
+                        app.switchSection('home', false);
+                    }
+                });
                 
                 // Offline Screen Logic
                 window.addEventListener('offline', () => document.getElementById('offline-screen').style.display = 'flex');
@@ -5263,6 +5279,10 @@ switchSection: function(sectionId, pushHistory = true) {
             domElements.stickyButtons[1].classList.remove('active');
         }, 10);
     }
+                    // SAVE HISTORY FOR BACK BUTTON
+                if (pushHistory && ['home', 'library', 'profile', 'notepad'].includes(sectionId)) {
+                    history.pushState({ section: sectionId }, '', `#${sectionId}`);
+                }
                     // Fetch fresh saved prompts every time the user opens the library
                 if (sectionId === 'library') {
                     renderFunctions.renderSavedPrompts();
