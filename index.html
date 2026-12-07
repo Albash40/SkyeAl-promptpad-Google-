@@ -4831,23 +4831,18 @@ const UpgradeManager = {
             currentSection: 'home',
                       init: function() {
                 this.loadState();
-                                 window.addEventListener('popstate', (event) => {
+                    window.addEventListener('popstate', (event) => {
                     if (event.state) {
                         if (event.state.view === 'tutorialDetail') {
                             renderFunctions.renderTutorialDetail(event.state.id, false);
                         } else if (event.state.view === 'templateDetail') {
                             renderFunctions.renderTemplateDetail(event.state.id, false);
                         } else if (event.state.section) {
+                            // This will now automatically restore the correct tab!
                             app.switchSection(event.state.section, false);
-                            
-                            // IF GOING BACK TO HOME, RESTORE THE LAST TAB
-                            if (event.state.section === 'home') {
-                                app.switchTabs(state.currentActiveTab || 'tutorials');
-                            }
                         }
                     } else {
                         app.switchSection('home', false);
-                        app.switchTabs(state.currentActiveTab || 'tutorials');
                     }
                 });
                 
@@ -5278,14 +5273,26 @@ switchSection: function(sectionId, pushHistory = true) {
             history.pushState({ section: sectionId }, '', `#${sectionId}`);
         }
    
-    if (sectionId === 'home') {
-        setTimeout(() => {
-            domElements.tutorialsContainer.classList.remove('hidden');
-            domElements.templatesContainer.classList.add('hidden');
-            domElements.stickyButtons[0].classList.add('active');
-            domElements.stickyButtons[1].classList.remove('active');
-        }, 10);
-    }
+                 if (sectionId === 'home') {
+                    setTimeout(() => {
+                        const lastTab = state.currentActiveTab || 'tutorials';
+                        
+                        // Reset both containers to hidden first
+                        domElements.tutorialsContainer.classList.add('hidden');
+                        domElements.templatesContainer.classList.add('hidden');
+                        
+                        // Show the container that matches the memory
+                        if (lastTab === 'tutorials') {
+                            domElements.tutorialsContainer.classList.remove('hidden');
+                            domElements.stickyButtons[0].classList.add('active');
+                            domElements.stickyButtons[1].classList.remove('active');
+                        } else {
+                            domElements.templatesContainer.classList.remove('hidden');
+                            domElements.stickyButtons[0].classList.remove('active');
+                            domElements.stickyButtons[1].classList.add('active');
+                        }
+                    }, 10);
+                }
                     // SAVE HISTORY FOR BACK BUTTON
                 if (pushHistory && ['home', 'library', 'profile', 'notepad'].includes(sectionId)) {
                     history.pushState({ section: sectionId }, '', `#${sectionId}`);
