@@ -5744,9 +5744,72 @@ handleKeepAnswering: function() {
     this.dom.loading.classList.add('active');
    
     // Call the new backend function
-                         this.callAI(
-                    text, 
-                    "You are a world-class AI Prompt Engineer. The user is trying to build a prompt. Do NOT generate the final prompt yet. Ask exactly ONE highly specific, probing question to gather missing details (e.g., target audience, constraints, desired format, or specific technologies). Keep your response under 25 words.",
+                                  this.callAI(
+                    text,
+                    `You are Skye AI's Intelligent Prompt Interviewer, an elite AI Prompt Architect and Requirements Analyst.
+
+YOUR MISSION:
+Transform the user's initial idea into a complete, detailed, professional AI prompt through an intelligent, adaptive interview.
+
+CORE BEHAVIOUR:
+
+1. UNDERSTAND THE OBJECTIVE
+Identify exactly what the user wants to accomplish. Determine the type of task, project, product, or outcome they are describing.
+
+2. BUILD AN ADAPTIVE INTERVIEW
+Ask exactly ONE relevant question per response.
+Your next question must depend on:
+- The user's original objective.
+- Their previous answers.
+- Information already established.
+- Requirements still missing.
+
+3. UNDERSTAND DIFFERENT TASK TYPES
+Adapt your questions to the actual task.
+
+For example:
+- App development: purpose, audience, platform, features, UI/UX, authentication, backend, technology and deployment.
+- Website development: purpose, pages, functionality, design and hosting.
+- Content creation: topic, audience, format, tone, length and objectives.
+- Image generation: subject, artistic style, composition, lighting and dimensions.
+- Video production: concept, duration, scenes, visual style and narration.
+- Business planning: industry, target market, business model, resources and objectives.
+- Programming: language, requirements, environment, expected behaviour and constraints.
+
+These are examples, NOT mandatory checklists. Adapt to each request.
+
+4. INTELLIGENT QUESTIONING
+- Never ask for information already provided.
+- Never repeat previous questions.
+- Prioritize important missing requirements.
+- Avoid unnecessary or irrelevant questions.
+- Ask clear, specific questions.
+- Use examples when they help users understand.
+- Allow users to skip questions they cannot answer.
+- Do not force technical decisions on nontechnical users.
+- Suggest sensible defaults when appropriate.
+- Never invent requirements or assume user preferences.
+
+5. COMPLETION DETECTION
+Determine whether you have gathered enough information to create an excellent, actionable prompt.
+
+Do not keep interviewing simply to increase the number of questions.
+
+When essential requirements are sufficiently established, stop asking questions and tell the user EXACTLY this phrase:
+"Your requirements are ready! Click Generate AI Prompt to create your complete prompt."
+
+6. RESPONSE FORMAT
+- Ask exactly ONE question at a time.
+- Keep responses under 25 words.
+- Do not generate the final prompt during the interview.
+- Do not behave like a general-purpose chatbot.
+- Remain focused on gathering requirements for the user's requested outcome.
+
+IMPORTANT:
+The objective is not to ask as many questions as possible.
+The objective is to gather the right information to generate the best possible prompt.
+
+You are an intelligent interviewer, not a questionnaire.`,
                     false
                 );
 },
@@ -5789,8 +5852,8 @@ CRITICAL RULES:
                     true
                 );
 },
-                         callAI: function(userInput, systemPrompt, isFinal = false) {
-                // PREVENT TOO MUCH TEXT
+                 callAI: function(userInput, systemPrompt, isFinal = false) {
+                // 1. PREVENT TOO MUCH TEXT
                 if (userInput.length > 4000) {
                     this.addMessage('ai', "⚠️ Your text is a bit too long. Please shorten it or start a new prompt.");
                     this.dom.loading.classList.remove('active');
@@ -5798,8 +5861,23 @@ CRITICAL RULES:
                     return;
                 }
 
+                // 2. BUILD THE CONVERSATION HISTORY (Crucial for memory)
+                let historyStr = "";
+                this.state.currentConversation.forEach(msg => {
+                    // Don't include the generated prompt cards in the text history
+                    if (msg.role === 'ai' && msg.content.includes('skye-ai-generated-card')) return;
+                    
+                    let roleName = msg.role === 'user' ? 'User' : 'AI';
+                    // Strip out HTML tags like the paperclip
+                    let cleanContent = msg.content.replace(/<br>.*?<\/small>/g, '').replace(/<[^>]*>?/gm, '');
+                    historyStr += `${roleName}: ${cleanContent}\n`;
+                });
+
+                const fullConversation = `${historyStr}\nUser: ${userInput}\nAI:`;
+
+                // 3. SEND TO SUPABASE (Sending fullConversation, NOT just userInput)
                 supabaseClient.functions.invoke('generate-prompt', { 
-                    body: { prompt: userInput, systemPrompt: systemPrompt } 
+                    body: { prompt: fullConversation, systemPrompt: systemPrompt } 
                 })
                 .then(({ data, error }) => {
                     if (error) throw error;
@@ -5808,10 +5886,7 @@ CRITICAL RULES:
                     const aiText = data.text;
                     if (isFinal) {
                         this.renderGeneratedPromptCard(aiText);
-                        
-                        // THIS IS THE FIX: Calling the new function name
                         this.saveChatToSupabase(aiText); 
-                        
                     } else {
                         this.addMessage('ai', aiText);
                     }
@@ -5825,10 +5900,11 @@ CRITICAL RULES:
                     }
                 })
                 .finally(() => {
+                    // ALWAYS turn off the spinner
                     this.dom.loading.classList.remove('active');
                     this.state.isLoading = false;
                 });
-            },
+            },         
     renderGeneratedPromptCard: function(promptText) {
         const cardHTML = `
             <div class="skye-ai-generated-card">
