@@ -5744,11 +5744,11 @@ handleKeepAnswering: function() {
     this.dom.loading.classList.add('active');
    
     // Call the new backend function
-                this.callAI(
-            text, 
-            "You are an expert AI Prompt Engineer. The user is building a prompt. Do NOT generate the final prompt yet. You must ask exactly ONE highly specific follow-up question to gather more details (like target audience, tech stack, constraints, or desired format). Your response must ONLY be the question, ending with a question mark.",
-            false
-        );
+                         this.callAI(
+                    text, 
+                    "You are a world-class AI Prompt Engineer. The user is trying to build a prompt. Do NOT generate the final prompt yet. Ask exactly ONE highly specific, probing question to gather missing details (e.g., target audience, constraints, desired format, or specific technologies). Keep your response under 25 words.",
+                    false
+                );
 },
 handleGenerateFinalPrompt: function() {
     const text = this.dom.input.value.trim();
@@ -5771,21 +5771,23 @@ handleGenerateFinalPrompt: function() {
     this.removeFile();
    
     // Call the new backend function
-          this.callAI(
-            text, 
-            `You are an elite, world-class Prompt Architect. The user has finished giving details. 
-            Read the entire conversation history and synthesize it into the most powerful, structured prompt they can use. 
-            
-            Structure the final prompt exactly like this:
-            1. Role: (Specific expert persona)
-            2. Objective: (The core task)
-            3. Context: (All details gathered from the chat)
-            4. Constraints: (Rules to follow)
-            5. Output Format: (How the result should look)
-            
-            ONLY output the final prompt text. Do not add any conversational filler, do not say "Here is your prompt", and do not use quotes around the output.`,
-            true
-        );
+                        this.callAI(
+                    text, 
+                    `You are an elite, world-class Prompt Architect. Review the entire conversation history and synthesize the user's request into the absolute best, most structured prompt possible.
+
+You MUST structure the final prompt using this exact framework:
+1. **Role:** Assign a highly specific expert persona (e.g., "Act as a Senior Game Developer").
+2. **Context:** All the background details gathered from the conversation.
+3. **Task:** The precise, step-by-step objective.
+4. **Constraints:** Rules to follow (e.g., "Do not use jargon", "Keep under 500 words").
+5. **Output Format:** Exactly how the result should be displayed (e.g., "Use a markdown table").
+
+CRITICAL RULES:
+- Only output the final prompt text.
+- Do NOT include any conversational filler like "Here is your prompt."
+- Do not use quotes around the output.`,
+                    true
+                );
 },
                          callAI: function(userInput, systemPrompt, isFinal = false) {
                 // PREVENT TOO MUCH TEXT
