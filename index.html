@@ -1755,7 +1755,7 @@
 .skye-ai-message.user { flex-direction: row-reverse; }
 .skye-ai-avatar { width: 30px; height: 30px; background: var(--primary-100); border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--primary-600); font-size: 0.85rem; flex-shrink: 0; }
 .dark-mode .skye-ai-avatar { background: var(--primary-900); color: var(--primary-300); }
-.skye-ai-message-bubble { max-width: 80%; padding: 12px 16px; border-radius: 16px; font-size: 0.95rem; line-height: 1.5; word-wrap: break-word; white-space: pre-wrap; }
+.skye-ai-message-bubble { max-width: 80%; padding: 12px 16px; border-radius: 16px; font-size: 0.95rem; line-height: 1.5; word-wrap: break-word; }
 .skye-ai-message.ai .skye-ai-message-bubble { background-color: var(--bg-card); color: var(--text-primary); border: 1px solid var(--border-light); border-bottom-left-radius: 4px; }
 .skye-ai-message.user .skye-ai-message-bubble { background: linear-gradient(135deg, var(--primary-500) 0%, var(--primary-600) 100%); color: white; border-bottom-right-radius: 4px; }
 /* Final Generated Prompt Card */
@@ -6056,23 +6056,26 @@ Every final prompt must feel as though it was professionally engineered for that
                     this.state.isLoading = false;
                 });
             },         
-    renderGeneratedPromptCard: function(promptText) {
-        const cardHTML = `
-            <div class="skye-ai-generated-card">
-                <h4><i class="fas fa-check-circle"></i> Your Generated Prompt</h4>
-                <pre id="generated-text-content">${promptText}</pre>
-                <div class="skye-ai-generated-actions">
-                    <button class="skye-ai-copy-btn" onclick="SkyeAIWidget.copyPrompt()">
-                        <i class="fas fa-copy"></i> Copy
-                    </button>
-                    <button class="skye-ai-new-prompt-btn" onclick="SkyeAIWidget.startNewPrompt()">
-                        <i class="fas fa-plus"></i> New Prompt
-                    </button>
-                </div>
-            </div>
-        `;
-        this.addMessage('ai', cardHTML);
-    },
+              renderGeneratedPromptCard: function(promptText) {
+                // THE FIX: Trim extra spaces and escape HTML tags so it doesn't break the layout
+                const safeText = promptText.trim().replace(/</g, "&lt;").replace(/>/g, "&gt;");
+                
+                const cardHTML = `
+                    <div class="skye-ai-generated-card">
+                        <h4><i class="fas fa-check-circle"></i> Your Generated Prompt</h4>
+                        <pre id="generated-text-content">${safeText}</pre>
+                        <div class="skye-ai-generated-actions">
+                            <button class="skye-ai-copy-btn" onclick="SkyeAIWidget.copyPrompt()">
+                                <i class="fas fa-copy"></i> Copy
+                            </button>
+                            <button class="skye-ai-new-prompt-btn" onclick="SkyeAIWidget.startNewPrompt()">
+                                <i class="fas fa-plus"></i> New Prompt
+                            </button>
+                        </div>
+                    </div>
+                `;
+                this.addMessage('ai', cardHTML);
+            },
     copyPrompt: function() {
         const textToCopy = document.getElementById('generated-text-content').innerText;
         navigator.clipboard.writeText(textToCopy).then(() => {
