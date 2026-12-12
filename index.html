@@ -4975,7 +4975,7 @@ globalSearch.addEventListener('input', utils.debounce(function() {
                 domElements.sidebarItems.forEach(item => {
                     item.addEventListener('click', () => {
                         const section = item.getAttribute('data-section');
-                         state.currentActiveTab = tab; // Save the memory
+                         state.currentActiveTab = section; // Save the memory
                         this.switchSection(section);
                         this.toggleSidebar();
                     });
@@ -4987,6 +4987,8 @@ globalSearch.addEventListener('input', utils.debounce(function() {
                 domElements.stickyButtons.forEach(button => {
                     button.addEventListener('click', function() {
                         const section = this.getAttribute('data-section');
+                        state.currentActiveTab = section; // Save the memory
+                        
                         
                         domElements.stickyButtons.forEach(btn => btn.classList.remove('active'));
                         this.classList.add('active');
