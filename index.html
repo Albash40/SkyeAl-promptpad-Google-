@@ -8517,10 +8517,20 @@ FINAL OUTPUT RULES:
                         this.addMessage('ai', `⚠️ ${err.message || 'Network error. Please try again.'}`);
                     }
                 })
-                .finally(() => {
-                    // ALWAYS turn off the spinner
-                    this.dom.loading.classList.remove('active');
+                             .finally(() => {
+                    // FORCE RESET EVERYTHING
+                    const loadingEl = document.getElementById('skye-ai-loading');
+                    if (loadingEl) loadingEl.classList.remove('active');
+                    
+                    this.state.loading = false;
                     this.state.isLoading = false;
+                    
+                    // Re-enable the Generate Button
+                    const genBtn = document.querySelector('.skye-ai-btn-primary');
+                    if (genBtn) {
+                        genBtn.disabled = false;
+                        genBtn.innerHTML = '<i class="fas fa-wand-magic-sparkles"></i> Generate AI Prompt';
+                    }
                 });
             },         
               renderGeneratedPromptCard: function(promptText) {
@@ -8555,24 +8565,34 @@ FINAL OUTPUT RULES:
             utils.showNotification('Failed to copy', 'error');
         });
     },
-    startNewPrompt: function() {
-        // Reset chat area
-        this.dom.messages.innerHTML = `
-            <div class="skye-ai-message ai">
-                <div class="skye-ai-avatar"><i class="fas fa-robot"></i></div>
-                <div class="skye-ai-message-bubble">
-                    Hi! What prompt do you want to generate today?
-                </div>
-            </div>
-        `;
-       
-        // NEW: Reset the tracking variables so the next prompt gets a new title
-        this.state.firstUserMessage = "";
-        this.state.currentConversation = [];
-       
-        this.removeFile();
-        this.dom.input.focus();
-    },
+              startNewPrompt: function() {
+                // 1. Clear the chat screen
+                this.dom.messages.innerHTML = `
+                    <div class="skye-ai-message ai">
+                        <div class="skye-ai-avatar"><i class="fas fa-robot"></i></div>
+                        <div class="skye-ai-message-bubble">
+                            Hi! What prompt do you want to generate today?
+                        </div>
+                    </div>
+                `;
+                
+                // 2. Wipe the memory
+                this.state.currentConversation = [];
+                this.state.firstMsg = "";
+                this.state.loading = false;
+                this.state.isLoading = false;
+                
+                // 3. Clear the input box
+                document.getElementById('skye-ai-input').value = '';
+                document.getElementById('skye-ai-input').style.height = 'auto';
+                
+                // 4. Turn off any stuck loading spinner
+                const loadingEl = document.getElementById('skye-ai-loading');
+                if (loadingEl) loadingEl.classList.remove('active');
+                
+                // 5. Focus the input
+                this.dom.input.focus();
+            },
     startTriggerAnimation: function() {
         const texts = ["Skye AI", "Create Prompts", "Let's Build"];
         let index = 0;
