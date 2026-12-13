@@ -3496,9 +3496,7 @@ body.skye-ai-no-scroll .bottom-nav {
                         <button class="logout-btn" onclick="AuthManager.logout()">
                             <i class="fas fa-sign-out-alt"></i> Log Out
                         </button>
-                        <button class="delete-account-btn" onclick="utils.showNotification('Delete account flow coming soon!', 'info')">
-                            Delete Account
-                        </button>
+                    <button class="delete-account-btn" onclick="AuthManager.deleteAccount()">Delete Account</button>
                     </div>
                 </div>
             </section>
@@ -4703,7 +4701,38 @@ const AuthManager = {
         this.hideAuthOverlay();
         utils.showNotification('Continuing as Guest.', 'info');
     },
+            deleteAccount: async function() {
+                // 1. Confirm with the user (prevents accidental deletion)
+                if (!confirm("Are you absolutely sure you want to delete your account? This will permanently delete all your saved prompts and history. This CANNOT be undone.")) {
+                    return;
+                }
 
+                // 2. Show loading state
+                utils.showNotification('Deleting account...', 'info');
+
+                try {
+                    // 3. Call the secure database function we just created
+                    const { error } = await supabaseClient.rpc('delete_user');
+                    
+                    if (error) throw error;
+
+                    // 4. Wipe local memory and log out
+                    await supabaseClient.auth.signOut();
+                    localStorage.clear();
+                    sessionStorage.clear();
+                    
+                    utils.showNotification('Account deleted successfully.', 'success');
+                    
+                    // 5. Force reload to the login screen
+                    setTimeout(() => {
+                        window.location.href = window.location.origin;
+                    }, 1500);
+
+                } catch (err) {
+                    console.error("Delete Account Error:", err);
+                    utils.showNotification('Error deleting account. Please try again.', 'error');
+                }
+            },
        logout: async function() {
         console.log("Logging out...");
         await supabaseClient.auth.signOut();
