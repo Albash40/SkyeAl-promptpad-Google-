@@ -5221,10 +5221,28 @@ globalSearch.addEventListener('input', utils.debounce(function() {
                     }
                 }, 300));
                 
+                            // SOCIAL MEDIA LINKS CONFIGURATION
+                const socialLinks = {
+                    facebook:  'https://facebook.com/profile.php?id=100077265377140',
+                    whatsapp:  'https://whatsapp.com/KbBap99rz3iDRa9FIZyR3n?s=cl&iam=2',
+                    telegram:  'https://t.me/skyeaipromptpad',
+                    twitter:   'https://x.com/your-username',
+                    youtube:   'https://www.youtube.com/@Skyeaipromptpad',
+                    tiktok:    'https://www.tiktok.com/@skyeaipromptpad',
+                };
+
                 document.addEventListener('click', function(e) {
-                    if (e.target.closest('[data-social]')) {
-                        const platform = e.target.closest('[data-social]').getAttribute('data-social');
-                        utils.showNotification(`Opening ${platform}...`, 'info');
+                    const socialBtn = e.target.closest('[data-social]');
+                    if (socialBtn) {
+                        const platform = socialBtn.getAttribute('data-social');
+                        const url = socialLinks[platform];
+
+                        if (url && !url.includes('your-')) {
+                            utils.showNotification(`Opening ${platform}...`, 'info');
+                            window.open(url, '_blank');
+                        } else {
+                            utils.showNotification(`${platform} link not set yet.`, 'error');
+                        }
                     }
                 });
                 
